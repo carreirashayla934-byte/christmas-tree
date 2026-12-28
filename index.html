@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Just for me">
+<meta name="theme-color" content="#000000">
+<title>Just for me. ❄️</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#txt{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 9vh);text-align:center;color:#fff;pointer-events:none;
+ font-family:"Snell Roundhand","Brush Script MT","Didot","Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,56px);letter-spacing:1px;
+ text-shadow:0 0 12px rgba(255,214,150,.9),0 0 30px rgba(255,170,90,.6);opacity:0;transition:opacity 3s ease}
+#sub{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 5.5vh);text-align:center;color:rgba(255,255,255,.75);pointer-events:none;
+ font-family:-apple-system,"PingFang SC",sans-serif;font-size:13px;letter-spacing:6px;opacity:0;transition:opacity 3s ease 1s}
+.show{opacity:1!important}
+#hint{position:fixed;top:calc(env(safe-area-inset-top) + 16px);left:0;right:0;text-align:center;color:rgba(255,255,255,.35);font:12px -apple-system,"PingFang SC",sans-serif;letter-spacing:3px;pointer-events:none;transition:opacity 2s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="txt">Merry Christmas</div>
+<div id="sub">JUST FOR ME ❄</div>
+<div id="hint">拖动旋转 · 双击散开</div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,DPR;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+// sprite glow textures
+function glow(r,g,b,size){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+ const gr=x.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+ gr.addColorStop(0,`rgba(255,255,255,1)`);gr.addColorStop(.18,`rgba(${r},${g},${b},.95)`);gr.addColorStop(.45,`rgba(${r},${g},${b},.28)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);
+ x.fillStyle=gr;x.fillRect(0,0,size,size);return c}
+const PAL=[[255,206,120],[255,180,90],[255,236,190],[120,255,190],[90,220,170],[255,110,130],[150,200,255]];
+const SPR=PAL.map(p=>glow(...p,64));
+const STAR=glow(255,230,160,128);
+const SNOW=glow(220,235,255,32);
+
+const mobile=W<700;
+const N=mobile?3200:5200;
+const TREE_H=mobile?Math.min(H*.62,W*1.25):H*.66;
+const BASE_R=TREE_H*.36;
+const P=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+// tree particles: spiral garland + volume fill
+for(let i=0;i<N;i++){
+ let t,ang,rad,y,col,sz,kind;
+ const r=Math.random();
+ if(r<.38){ // spiral garlands (3 strands)
+  const strand=i%3; t=Math.random();
+  ang=t*Math.PI*2*7.5+strand*Math.PI*2/3; rad=(1-t)*BASE_R*(1+rnd(-.04,.04)); y=t;
+  col=strand===0?0:strand===1?2:6; sz=rnd(1.2,2.4); kind=1;
+ }else{ // volume
+  t=Math.pow(Math.random(),.85); ang=Math.random()*Math.PI*2;
+  const shell=Math.pow(Math.random(),.35); rad=(1-t)*BASE_R*shell; y=t;
+  // layered branches look
+  const layer=(t*9)%1; rad*=1+(.18*(1-layer));
+  col=Math.random()<.72?(Math.random()<.6?3:4):(Math.random()<.5?5:1); sz=rnd(.8,2); kind=0;
+ }
+ const x=Math.cos(ang)*rad,z=Math.sin(ang)*rad,yy=TREE_H*(.5-y);
+ P.push({hx:x,hy:yy,hz:z,x:rnd(-W,W),y:rnd(-H,H),z:rnd(-W,W),vx:0,vy:0,vz:0,col,sz,kind,tw:Math.random()*6.28,ts:rnd(1,3)});
+}
+// ornaments
+for(let i=0;i<(mobile?60:90);i++){
+ const t=rnd(.05,.9),ang=Math.random()*6.28,rad=(1-t)*BASE_R*1.02;
+ P.push({hx:Math.cos(ang)*rad,hy:TREE_H*(.5-t),hz:Math.sin(ang)*rad,x:rnd(-W,W),y:rnd(-H,H),z:rnd(-W,W),vx:0,vy:0,vz:0,col:[0,5,6,2][i%4],sz:rnd(3.5,5.5),kind:2,tw:Math.random()*6.28,ts:rnd(.6,1.4)});
+}
+// ground ring
+for(let i=0;i<(mobile?500:800);i++){
+ const ang=Math.random()*6.28,rad=BASE_R*rnd(.2,1.6);
+ P.push({hx:Math.cos(ang)*rad,hy:TREE_H*.5+rnd(-3,3),hz:Math.sin(ang)*rad,x:rnd(-W,W),y:rnd(-H,H),z:rnd(-W,W),vx:0,vy:0,vz:0,col:2,sz:rnd(.5,1.3),kind:3,tw:Math.random()*6.28,ts:rnd(.5,2)});
+}
+// snow
+const S=[];for(let i=0;i<(mobile?140:240);i++)S.push({x:rnd(-1,1),y:rnd(-1,1),z:rnd(.2,1),s:rnd(.6,1.8),sp:rnd(.0006,.0018),dr:rnd(0,6.28)});
+
+let rotY=0,rotX=-.12,vRot=.0045,drag=false,lx=0,ly=0,scatter=0,lastTap=0,time=0,form=0;
+const FOV=Math.max(W,H)*1.1, CY=H*.47;
+
+function down(e){const p=e.touches?e.touches[0]:e;drag=true;lx=p.clientX;ly=p.clientY;
+ const n=performance.now();if(n-lastTap<300){scatter=scatter?0:1;burst()}lastTap=n}
+function move(e){if(!drag)return;const p=e.touches?e.touches[0]:e;const dx=p.clientX-lx,dy=p.clientY-ly;lx=p.clientX;ly=p.clientY;
+ vRot=dx*.0009;rotX=Math.max(-.6,Math.min(.4,rotX+dy*.003));document.getElementById('hint').style.opacity=0;e.preventDefault()}
+function up(){drag=false}
+cv.addEventListener('touchstart',down,{passive:true});cv.addEventListener('touchmove',move,{passive:false});cv.addEventListener('touchend',up);
+cv.addEventListener('mousedown',down);addEventListener('mousemove',move);addEventListener('mouseup',up);
+function burst(){for(const p of P){const a=Math.random()*6.28,b=Math.random()*3.14,f=rnd(4,14);p.vx+=Math.cos(a)*Math.sin(b)*f;p.vy+=Math.cos(b)*f;p.vz+=Math.sin(a)*Math.sin(b)*f}}
+
+setTimeout(()=>{document.getElementById('txt').classList.add('show');document.getElementById('sub').classList.add('show')},2600);
+setTimeout(()=>document.getElementById('hint').style.opacity=0,7000);
+
+const proj=[];
+function frame(){
+ time+=1/60; form=Math.min(1,form+.006);
+ if(!drag){vRot+=(.0045-vRot)*.02}
+ rotY+=vRot;
+ const cy=Math.cos(rotY),sy=Math.sin(rotY),cx=Math.cos(rotX),sx=Math.sin(rotX);
+
+ ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(0,0,W,H);
+ // subtle vignette glow
+ const bg=ctx.createRadialGradient(W/2,CY,0,W/2,CY,Math.max(W,H)*.7);
+ bg.addColorStop(0,'rgba(40,25,10,.05)');bg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+ ctx.globalCompositeOperation='lighter';
+ const k=scatter?0.004:0.035+form*.02, damp=scatter?.985:.86;
+ let n=0;
+ for(const p of P){
+  let tx=p.hx,ty=p.hy,tz=p.hz;
+  if(scatter){tx*=2.4;ty*=1.6;tz*=2.4}
+  p.vx=(p.vx+(tx-p.x)*k)*damp;p.vy=(p.vy+(ty-p.y)*k)*damp;p.vz=(p.vz+(tz-p.z)*k)*damp;
+  p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;
+  // rotate
+  let x=p.x*cy-p.z*sy,z=p.x*sy+p.z*cy,y=p.y;
+  let y2=y*cx-z*sx,z2=y*sx+z*cx;
+  const s=FOV/(FOV+z2+BASE_R*1.6);
+  const px=W/2+x*s,py=CY+y2*s;
+  if(px<-20||px>W+20||py<-20||py>H+20)continue;
+  const tw=.55+.45*Math.sin(time*p.ts*2+p.tw);
+  let a=(p.kind===2?.95:p.kind===3?.35:.8)*tw*Math.min(1,s*1.1);
+  a*= z2>0? Math.max(.25,1-z2/(BASE_R*3)) : 1;
+  const size=p.sz*s*(p.kind===2?3.4:2.7);
+  ctx.globalAlpha=Math.max(0,Math.min(1,a));
+  ctx.drawImage(SPR[p.col],px-size,py-size,size*2,size*2);
+ }
+ // star
+ {
+  let y=-TREE_H*.5-14,z=0;let y2=y*cx-z*sx,z2=y*sx+z*cx;const s=FOV/(FOV+z2+BASE_R*1.6);
+  const px=W/2,py=CY+y2*s;const pulse=1+.12*Math.sin(time*2.2);
+  const R=(mobile?34:46)*pulse*s;
+  ctx.globalAlpha=.95*form;ctx.drawImage(STAR,px-R*1.6,py-R*1.6,R*3.2,R*3.2);
+  ctx.save();ctx.translate(px,py);ctx.rotate(time*.3);ctx.globalAlpha=.9*form;
+  ctx.beginPath();for(let i=0;i<10;i++){const rr=i%2?R*.22:R*.55,an=i*Math.PI/5-Math.PI/2;ctx.lineTo(Math.cos(an)*rr,Math.sin(an)*rr)}ctx.closePath();
+  ctx.fillStyle='rgba(255,240,200,1)';ctx.shadowColor='rgba(255,200,120,1)';ctx.shadowBlur=20;ctx.fill();ctx.restore();
+  // rays
+  ctx.globalAlpha=.25*form;ctx.strokeStyle='rgba(255,220,160,1)';ctx.lineWidth=1;
+  for(let i=0;i<4;i++){const an=time*.15+i*Math.PI/4;ctx.beginPath();ctx.moveTo(px-Math.cos(an)*R*3,py-Math.sin(an)*R*3);ctx.lineTo(px+Math.cos(an)*R*3,py+Math.sin(an)*R*3);ctx.stroke()}
+ }
+ // snow
+ for(const f of S){
+  f.y+=f.sp*f.z*1.6;f.x+=Math.sin(time*.6+f.dr)*.0006;if(f.y>1.1){f.y=-1.1;f.x=rnd(-1,1)}
+  const px=W/2+f.x*W*.6,py=H/2+f.y*H*.55,sz=f.s*f.z*5;
+  ctx.globalAlpha=.55*f.z;ctx.drawImage(SNOW,px-sz,py-sz,sz*2,sz*2);
+ }
+ ctx.globalAlpha=1;
+ requestAnimationFrame(frame);
+}
+ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+frame();
+})();
+</script>
+</body>
+</html>
